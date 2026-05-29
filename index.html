@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>99.95 Planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:#0a0a0c;font-family:'DM Sans','Segoe UI',sans-serif;color:#e8e8e8;}
+::-webkit-scrollbar{width:4px;height:4px;}
+::-webkit-scrollbar-track{background:#111;}
+::-webkit-scrollbar-thumb{background:#333;border-radius:2px;}
+input::placeholder{color:#444;}
+input,select,button{font-family:inherit;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.35}}
+.fade-up{animation:fadeUp 0.4s ease forwards;}
+.task-item{animation:fadeUp 0.3s ease forwards;}
+.nav-btn:hover{background:rgba(255,255,255,0.06)!important;}
+.subj-tab:hover{background:rgba(255,255,255,0.05)!important;}
+.stat-card{transition:border-color 0.2s,transform 0.15s;cursor:pointer;}
+.stat-card:hover{transform:translateY(-2px);}
+a{text-decoration:none;}
+select option{background:#1a1a1c;color:#fff;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef } = React;
+
+// ─── QUOTES ──────────────────────────────────────────────────────────────────
+const QUOTES = [
+  { text:"If you're going through hell, keep going.", author:"Winston Churchill" },
+  { text:"Do not pray for an easy life, pray for the strength to endure a difficult one.", author:"Bruce Lee" },
+  { text:"It is not that we have a short time to live, but that we waste a lot of it.", author:"Seneca" },
+  { text:"The impediment to action advances action. What stands in the way becomes the way.", author:"Marcus Aurelius" },
+  { text:"Suffer the pain of discipline or suffer the pain of regret.", author:"Jim Rohn" },
+  { text:"When you feel like quitting, think about why you started.", author:"Kobe Bryant" },
+  { text:"You never know how strong you are until being strong is your only choice.", author:"Bob Marley" },
+  { text:"The future depends on what you do today.", author:"Mahatma Gandhi" },
+  { text:"Great things come from hard work and perseverance. No excuses.", author:"Kobe Bryant" },
+  { text:"No pressure, no diamonds.", author:"Thomas Carlyle" },
+  { text:"Waste no more time arguing what a good man should be. Be one.", author:"Marcus Aurelius" },
+  { text:"He who has a why to live can bear almost any how.", author:"Friedrich Nietzsche" },
+  { text:"The pain you feel today will be the strength you feel tomorrow.", author:"Arnold Schwarzenegger" },
+  { text:"Don't count the days, make the days count.", author:"Muhammad Ali" },
+  { text:"Easy choices, hard life. Hard choices, easy life.", author:"Jerzy Gregorek" },
+  { text:"What we fear doing most is usually what we most need to do.", author:"Ralph Waldo Emerson" },
+  { text:"A gem cannot be polished without friction, nor a man perfected without trials.", author:"Seneca" },
+  { text:"You have power over your mind — not outside events.", author:"Marcus Aurelius" },
+  { text:"There is no substitute for hard work.", author:"Thomas Edison" },
+  { text:"The successful warrior is the average man, with laser-like focus.", author:"Bruce Lee" },
+  { text:"Discipline equals freedom.", author:"Jocko Willink" },
+  { text:"Nothing will work unless you do.", author:"Maya Angelou" },
+  { text:"Hardships often prepare ordinary people for an extraordinary destiny.", author:"C.S. Lewis" },
+  { text:"Without struggle, there is no progress.", author:"Frederick Douglass" },
+  { text:"The best revenge is massive success.", author:"Frank Sinatra" },
+  { text:"Luck is what happens when preparation meets opportunity.", author:"Seneca" },
+  { text:"You become what you give your attention to.", author:"Epictetus" },
+  { text:"Don't quit. Suffer now and live the rest of your life as a champion.", author:"Muhammad Ali" },
+  { text:"It always seems impossible until it's done.", author:"Nelson Mandela" },
+  { text:"Work hard in silence, let success make the noise.", author:"Frank Ocean" },
+  { text:"The man who moves a mountain begins by carrying away small stones.", author:"Confucius" },
+  { text:"Energy and persistence conquer all things.", author:"Benjamin Franklin" },
+  { text:"Be tolerant with others and strict with yourself.", author:"Marcus Aurelius" },
+  { text:"Fall seven times, stand up eight.", author:"Japanese Proverb" },
+  { text:"A river cuts through rock not because of its power, but because of its persistence.", author:"James N. Watkins" },
+  { text:"The harder the conflict, the greater the triumph.", author:"George Washington" },
+  { text:"Endure and persist; this pain will turn to good by and by.", author:"Ovid" },
+];
+
+// ─── SUBJECTS ────────────────────────────────────────────────────────────────
+const ALL_SUBJECTS_META = {
+  english:   { name:"English",          color:"#4FC3F7", icon:"✍️" },
+  maths:     { name:"Maths Standard",   color:"#81C784", icon:"∑"  },
+  mathsadv:  { name:"Maths Advanced",   color:"#66BB6A", icon:"∫"  },
+  economics: { name:"Economics",        color:"#FFB74D", icon:"↗"  },
+  business:  { name:"Business Studies", color:"#CE93D8", icon:"◈"  },
+  modern:    { name:"Modern History",   color:"#F48FB1", icon:"◉"  },
+  legal:     { name:"Legal Studies",    color:"#80CBC4", icon:"⚖"  },
+  biology:   { name:"Biology",          color:"#A5D6A7", icon:"🧬" },
+  chemistry: { name:"Chemistry",        color:"#FFCC80", icon:"⚗"  },
+  ancient:   { name:"Ancient History",  color:"#BCAAA4", icon:"🏛"  },
+};
+
+const SUBJECT_STEPS = {
+  english:   [{key:"essay",label:"Essay outline done"},{key:"memorised",label:"Memorised"},{key:"pastpaper",label:"Past paper done"}],
+  maths:     [{key:"cheatsheet",label:"Cheat sheet done"},{key:"pastpaper",label:"Past paper done"}],
+  mathsadv:  [{key:"notes",label:"Notes done"},{key:"cheatsheet",label:"Cheat sheet done"},{key:"pastpaper",label:"Past paper done"}],
+  economics: [{key:"notes",label:"Notes done"},{key:"essay",label:"Essay done"},{key:"anki",label:"In Anki"},{key:"memorised",label:"Memorised"},{key:"pastpaper",label:"Past paper done"}],
+  business:  [{key:"scaffolds",label:"Scaffolds done"},{key:"anki",label:"In Anki"},{key:"memorised",label:"Memorised"},{key:"pastpaper",label:"Past paper done"}],
+  modern:    [{key:"essay",label:"Essay done"},{key:"anki",label:"In Anki"},{key:"memorised",label:"Memorised"}],
+  legal:     [{key:"notes",label:"Notes done"},{key:"essay",label:"Essay done"},{key:"anki",label:"In Anki"},{key:"memorised",label:"Memorised"},{key:"pastpaper",label:"Past paper done"}],
+  biology:   [{key:"notes",label:"Notes done"},{key:"anki",label:"In Anki"},{key:"memorised",label:"Memorised"},{key:"pastpaper",label:"Past paper done"}],
+  chemistry: [{key:"notes",label:"Notes done"},{key:"anki",label:"In Anki"},{key:"memorised",label:"Memorised"},{key:"pastpaper",label:"Past paper done"}],
+  ancient:   [{key:"notes",label:"Notes done"},{key:"essay",label:"Essay done"},{key:"anki",label:"In Anki"},{key:"memorised",label:"Memorised"},{key:"pastpaper",label:"Past paper done"}],
+};
+
+function blankSteps(subj){const o={};(SUBJECT_STEPS[subj]||[]).forEach(s=>{o[s.key]=false;});return o;}
+
+const ALL_SYLLABUS = {
+  english:[
+    {id:"e1",topic:"Common Module — Texts & Human Experiences",...blankSteps("english")},
+    {id:"e2",topic:"Module A — Textual Conversations",...blankSteps("english"),essay:true},
+    {id:"e3",topic:"Module B — Critical Study of Literature",...blankSteps("english")},
+    {id:"e4",topic:"Module C — The Craft of Writing",...blankSteps("english")},
+  ],
+  maths:[
+    {id:"ms1",topic:"Algebraic Relationships",...blankSteps("maths")},
+    {id:"ms2",topic:"Investment and Loans",...blankSteps("maths")},
+    {id:"ms3",topic:"Annuities",...blankSteps("maths")},
+    {id:"ms4",topic:"Trigonometry",...blankSteps("maths")},
+    {id:"ms5",topic:"Ratios and Rates",...blankSteps("maths")},
+    {id:"ms6",topic:"Network Flow",...blankSteps("maths")},
+    {id:"ms7",topic:"Critical Path Analysis",...blankSteps("maths")},
+    {id:"ms8",topic:"Bivariate Data Analysis",...blankSteps("maths")},
+    {id:"ms9",topic:"Relative Frequency & Probability",...blankSteps("maths")},
+    {id:"ms10",topic:"The Normal Distribution",...blankSteps("maths")},
+  ],
+  mathsadv:[
+    {id:"ma1",topic:"Transformations of Trigonometric Functions",...blankSteps("mathsadv")},
+    {id:"ma2",topic:"Modelling with Functions & Logarithmic Scales",...blankSteps("mathsadv")},
+    {id:"ma3",topic:"Arithmetic Sequences and Series",...blankSteps("mathsadv")},
+    {id:"ma4",topic:"Geometric Sequences and Series",...blankSteps("mathsadv")},
+    {id:"ma5",topic:"Differentiation — Exponential Functions",...blankSteps("mathsadv")},
+    {id:"ma6",topic:"Differentiation — Logarithmic Functions",...blankSteps("mathsadv")},
+    {id:"ma7",topic:"Differentiation — Trigonometric Functions",...blankSteps("mathsadv")},
+    {id:"ma8",topic:"Product, Quotient & Chain Rules",...blankSteps("mathsadv")},
+    {id:"ma9",topic:"Primitive Functions & The Definite Integral",...blankSteps("mathsadv")},
+    {id:"ma10",topic:"Integration — Exponential & Logarithmic Functions",...blankSteps("mathsadv")},
+    {id:"ma11",topic:"Integration — Trigonometric Functions",...blankSteps("mathsadv")},
+    {id:"ma12",topic:"Areas and the Definite Integral",...blankSteps("mathsadv")},
+    {id:"ma13",topic:"Turning Points, Inflections and Curve Sketching",...blankSteps("mathsadv")},
+    {id:"ma14",topic:"Optimisation",...blankSteps("mathsadv")},
+    {id:"ma15",topic:"Rates of Change & Motion in a Line",...blankSteps("mathsadv")},
+    {id:"ma16",topic:"Discrete Random Variables",...blankSteps("mathsadv")},
+    {id:"ma17",topic:"Continuous Random Variables",...blankSteps("mathsadv")},
+    {id:"ma18",topic:"The Normal Distribution",...blankSteps("mathsadv")},
+    {id:"ma19",topic:"Reducing Balance Loans",...blankSteps("mathsadv")},
+    {id:"ma20",topic:"Annuities (Financial Mathematics)",...blankSteps("mathsadv")},
+  ],
+  economics:[
+    {id:"ec1",topic:"The Global Economy",...blankSteps("economics")},
+    {id:"ec2",topic:"Australia's Place in the Global Economy",...blankSteps("economics")},
+    {id:"ec3",topic:"Economic Issues",...blankSteps("economics")},
+    {id:"ec4",topic:"Economic Policies & Management",...blankSteps("economics")},
+  ],
+  business:[
+    {id:"b1",topic:"Finance",...blankSteps("business")},
+    {id:"b2",topic:"Marketing",...blankSteps("business")},
+    {id:"b3",topic:"Operations",...blankSteps("business")},
+    {id:"b4",topic:"Human Resources",...blankSteps("business")},
+  ],
+  modern:[
+    {id:"mo1",topic:"Power and Authority",...blankSteps("modern")},
+    {id:"mo2",topic:"USA 1919–1941",...blankSteps("modern")},
+    {id:"mo3",topic:"Conflict in the Pacific",...blankSteps("modern")},
+    {id:"mo4",topic:"Civil Rights Movement",...blankSteps("modern")},
+  ],
+  legal:[
+    {id:"l1",topic:"Crime — Nature of Crime",...blankSteps("legal")},
+    {id:"l2",topic:"Crime — Criminal Investigation Process",...blankSteps("legal")},
+    {id:"l3",topic:"Crime — Criminal Trial Process",...blankSteps("legal")},
+    {id:"l4",topic:"Crime — Sentencing and Punishment",...blankSteps("legal")},
+    {id:"l5",topic:"Crime — Young Offenders",...blankSteps("legal")},
+    {id:"l6",topic:"Crime — International Crime",...blankSteps("legal")},
+    {id:"l7",topic:"Human Rights — Nature & Development",...blankSteps("legal")},
+    {id:"l8",topic:"Human Rights — Promoting & Enforcing",...blankSteps("legal")},
+    {id:"l9",topic:"Human Rights — Contemporary Issue",...blankSteps("legal")},
+    {id:"l10",topic:"Option: Workplace Law — Nature of Workplace Law",...blankSteps("legal")},
+    {id:"l11",topic:"Option: Workplace Law — Regulation of the Workplace",...blankSteps("legal")},
+    {id:"l12",topic:"Option: Workplace Law — Contemporary Issues",...blankSteps("legal")},
+    {id:"l13",topic:"Option: World Order — Nature of World Order",...blankSteps("legal")},
+    {id:"l14",topic:"Option: World Order — Responses to World Order",...blankSteps("legal")},
+    {id:"l15",topic:"Option: World Order — Contemporary Issues",...blankSteps("legal")},
+  ],
+  biology:[
+    {id:"bi1",topic:"Heredity — Polypeptide Synthesis",...blankSteps("biology")},
+    {id:"bi2",topic:"Heredity — Inheritance Patterns",...blankSteps("biology")},
+    {id:"bi3",topic:"Heredity — Genetic Variants",...blankSteps("biology")},
+    {id:"bi4",topic:"Diseases — Non-Infectious Diseases",...blankSteps("biology")},
+    {id:"bi5",topic:"Diseases — Infectious Diseases",...blankSteps("biology")},
+    {id:"bi6",topic:"Diseases — Epidemiological Studies",...blankSteps("biology")},
+    {id:"bi7",topic:"Biodiversity — Changing Ecosystems",...blankSteps("biology")},
+    {id:"bi8",topic:"Biodiversity — Genetic Diversity",...blankSteps("biology")},
+    {id:"bi9",topic:"Biodiversity — Sustainable Ecosystems",...blankSteps("biology")},
+    {id:"bi10",topic:"Biotechnology — Modern Biotechnologies",...blankSteps("biology")},
+    {id:"bi11",topic:"Biotechnology — Biotechnology in Human Diseases",...blankSteps("biology")},
+    {id:"bi12",topic:"Biotechnology — Biotechnology in Agriculture & Biodiversity",...blankSteps("biology")},
+  ],
+  chemistry:[
+    {id:"ch1",topic:"Equilibrium — Dynamic Equilibrium",...blankSteps("chemistry")},
+    {id:"ch2",topic:"Equilibrium — Factors that Affect Equilibrium",...blankSteps("chemistry")},
+    {id:"ch3",topic:"Equilibrium — Calculating the Equilibrium Constant",...blankSteps("chemistry")},
+    {id:"ch4",topic:"Equilibrium — Solution Equilibria",...blankSteps("chemistry")},
+    {id:"ch5",topic:"Acid–Base Reactions — Properties of Acids & Bases",...blankSteps("chemistry")},
+    {id:"ch6",topic:"Acid–Base Reactions — Using Brønsted–Lowry Theory",...blankSteps("chemistry")},
+    {id:"ch7",topic:"Acid–Base Reactions — Quantitative Analysis",...blankSteps("chemistry")},
+    {id:"ch8",topic:"Organic Chemistry — Hydrocarbons",...blankSteps("chemistry")},
+    {id:"ch9",topic:"Organic Chemistry — Alcohols",...blankSteps("chemistry")},
+    {id:"ch10",topic:"Organic Chemistry — Organic Acids",...blankSteps("chemistry")},
+    {id:"ch11",topic:"Organic Chemistry — Esters",...blankSteps("chemistry")},
+    {id:"ch12",topic:"Applying Chemical Ideas — Organic Substances",...blankSteps("chemistry")},
+    {id:"ch13",topic:"Applying Chemical Ideas — Inorganic Substances",...blankSteps("chemistry")},
+  ],
+  ancient:[
+    {id:"an1",topic:"Cities of Vesuvius",...blankSteps("ancient")},
+    {id:"an2",topic:"Greek World",...blankSteps("ancient")},
+    {id:"an3",topic:"Spartan Society",...blankSteps("ancient")},
+    {id:"an4",topic:"Xerxes",...blankSteps("ancient")},
+  ],
+};
+
+const DEFAULT_EXAMS = [
+  {id:"eng-test",   label:"English Test",          date:"2026-06-01",type:"test",   subject:"english"},
+  {id:"mths-test",  label:"Maths Standard Test",   date:"2026-06-10",type:"test",   subject:"maths"},
+  {id:"mtha-test",  label:"Maths Advanced Test",   date:"2026-06-10",type:"test",   subject:"mathsadv"},
+  {id:"eco-test",   label:"Economics Test",        date:"2026-06-12",type:"test",   subject:"economics"},
+  {id:"eng-trial",  label:"English Trial",         date:"2026-08-10",type:"trials", subject:"english"},
+  {id:"mths-trial", label:"Maths Standard Trial",  date:"2026-08-12",type:"trials", subject:"maths"},
+  {id:"mtha-trial", label:"Maths Advanced Trial",  date:"2026-08-12",type:"trials", subject:"mathsadv"},
+  {id:"eco-trial",  label:"Economics Trial",       date:"2026-08-14",type:"trials", subject:"economics"},
+  {id:"bus-trial",  label:"Business Studies Trial",date:"2026-08-17",type:"trials", subject:"business"},
+  {id:"mod-trial",  label:"Modern History Trial",  date:"2026-08-19",type:"trials", subject:"modern"},
+  {id:"eng-hsc",    label:"English HSC",           date:"2026-10-13",type:"hsc",    subject:"english"},
+  {id:"mod-hsc",    label:"Modern History HSC",    date:"2026-10-16",type:"hsc",    subject:"modern"},
+  {id:"mtha-hsc",   label:"Maths Advanced HSC",    date:"2026-10-19",type:"hsc",    subject:"mathsadv"},
+  {id:"mths-hsc",   label:"Maths Standard HSC",    date:"2026-10-22",type:"hsc",    subject:"maths"},
+  {id:"bus-hsc",    label:"Business Studies HSC",  date:"2026-10-26",type:"hsc",    subject:"business"},
+  {id:"eco-hsc",    label:"Economics HSC",         date:"2026-10-27",type:"hsc",    subject:"economics"},
+];
+
+// ─── SYDNEY TIME ─────────────────────────────────────────────────────────────
+function getSydneyDateStr(){return new Date().toLocaleDateString("en-AU",{timeZone:"Australia/Sydney"});}
+function getSydneyToday(){const[d,m,y]=getSydneyDateStr().split("/");return new Date(`${y}-${m}-${d}T00:00:00`);}
+function getSydneyTimeStr(){return new Date().toLocaleTimeString("en-AU",{timeZone:"Australia/Sydney",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false});}
+function daysUntil(dateStr){return Math.ceil((new Date(dateStr)-getSydneyToday())/(864e5));}
+function getDailyQuote(){const t=getSydneyToday();const s=new Date(t.getFullYear(),0,0);return QUOTES[Math.floor((t-s)/864e5)%QUOTES.length];}
+function getMsToMidnight(){const now=new Date();const[d,m,y]=getSydneyDateStr().split("/");const off=parseInt(now.toLocaleString("en-AU",{timeZone:"Australia/Sydney",timeZoneName:"shortOffset"}).match(/GMT([+-]\d+)/)?.[1]||"10");const next=new Date(`${y}-${m}-${d}T00:00:00+${String(off).padStart(2,"0")}:00`);next.setDate(next.getDate()+1);return next-now;}
+
+// ─── LOCAL STORAGE ────────────────────────────────────────────────────────────
+const LS={subjects:"hsc_subjects_v3",syllabus:"hsc_syllabus_v3",assessments:"hsc_assessments_v3",ankiDate:"hsc_anki_v3",exams:"hsc_exams_v3",notes:"hsc_notes_v3"};
+function lsGet(k,fb){try{const v=localStorage.getItem(k);return v!==null?JSON.parse(v):fb;}catch{return fb;}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch{}}
+
+// ─── HELPERS ─────────────────────────────────────────────────────────────────
+const STATUS_COLORS={green:"#4CAF50",yellow:"#FFC107",red:"#f44336"};
+const URGENCY_COLORS={high:"#ff4757",medium:"#FFB74D",low:"#81C784"};
+
+function computeStatus(point,subj){
+  const steps=SUBJECT_STEPS[subj]||[];
+  if(!steps.length)return"red";
+  if(steps.every(s=>point[s.key]))return"green";
+  if(steps.some(s=>point[s.key]))return"yellow";
+  return"red";
+}
+function getNextExam(subjectKey,exams){
+  return [...exams].sort((a,b)=>new Date(a.date)-new Date(b.date)).find(e=>e.subject===subjectKey&&daysUntil(e.date)>0)||null;
+}
+function generateTasks(assessments,exams){
+  const tasks=[];
+  Object.entries(assessments).forEach(([subj,asmt])=>{
+    if(!asmt?.items?.length)return;
+    const exam=exams.find(e=>e.id===asmt.examId);
+    const days=exam?daysUntil(exam.date):999;
+    const urgency=days<=7?"high":days<=20?"medium":"low";
+    asmt.items.filter(i=>!i.done).forEach(i=>tasks.push({subject:subj,action:i.text,itemId:i.id,urgency}));
+  });
+  const ord={high:0,medium:1,low:2};
+  tasks.sort((a,b)=>ord[a.urgency]-ord[b.urgency]);
+  return tasks.slice(0,6);
+}
+
+// ─── SMALL COMPONENTS ────────────────────────────────────────────────────────
+function SydneyClock(){
+  const[t,setT]=useState(getSydneyTimeStr());
+  useEffect(()=>{const id=setInterval(()=>setT(getSydneyTimeStr()),1000);return()=>clearInterval(id);},[]);
+  return(
+    <div style={{display:"flex",alignItems:"center",gap:6}}>
+      <div style={{width:6,height:6,borderRadius:"50%",background:"#4CAF50",animation:"pulse 2s infinite"}}/>
+      <span style={{fontFamily:"'DM Mono',monospace",fontSize:13,color:"#aaa",letterSpacing:1}}>{t}</span>
+      <span style={{fontSize:10,color:"#444",letterSpacing:1}}>SYD</span>
+    </div>
+  );
+}
+
+function Countdown({exam}){
+  const days=daysUntil(exam.date);
+  const tc=exam.type==="hsc"?"#CE93D8":exam.type==="trials"?"#FFB74D":"#4FC3F7";
+  return(
+    <div style={{minWidth:138,background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.08)",borderRadius:12,padding:"14px 18px",flexShrink:0,borderTop:`2px solid ${tc}`}}>
+      <div style={{fontSize:10,letterSpacing:2,color:tc,textTransform:"uppercase",marginBottom:6}}>{exam.type}</div>
+      <div style={{fontSize:13,color:"#e8e8e8",fontWeight:500,marginBottom:10,lineHeight:1.3}}>{exam.label}</div>
+      <div style={{display:"flex",alignItems:"baseline",gap:4}}>
+        <span style={{fontSize:36,fontWeight:800,color:days<=7?"#ff4757":"#fff",fontFamily:"'DM Mono',monospace"}}>{days}</span>
+        <span style={{fontSize:11,color:"#888",letterSpacing:1}}>DAYS</span>
+      </div>
+    </div>
+  );
+}
+
+function CheckStep({done,label,onClick}){
+  return(
+    <button onClick={onClick} style={{display:"flex",alignItems:"center",gap:7,background:"none",border:"none",cursor:"pointer",padding:"3px 0",color:done?"#81C784":"#666",fontSize:12}}>
+      <span style={{width:15,height:15,borderRadius:4,border:`1.5px solid ${done?"#81C784":"#444"}`,background:done?"#81C784":"transparent",display:"flex",alignItems:"center",justifyContent:"center",fontSize:9,color:"#000",flexShrink:0}}>{done?"✓":""}</span>
+      <span style={{textDecoration:done?"line-through":"none"}}>{label}</span>
+    </button>
+  );
+}
+
+function SyllabusRow({subjectKey,point,onChange}){
+  const[expanded,setExpanded]=useState(false);
+  const steps=SUBJECT_STEPS[subjectKey]||[];
+  const status=computeStatus(point,subjectKey);
+  const done=steps.filter(s=>point[s.key]).length;
+  return(
+    <div style={{background:"rgba(255,255,255,0.025)",border:"1px solid rgba(255,255,255,0.06)",borderRadius:10,marginBottom:6,overflow:"hidden",borderLeft:`3px solid ${STATUS_COLORS[status]}`}}>
+      <div style={{display:"flex",alignItems:"center",gap:10,padding:"11px 14px",cursor:"pointer"}} onClick={()=>setExpanded(e=>!e)}>
+        <div style={{width:20,height:20,borderRadius:"50%",flexShrink:0,background:STATUS_COLORS[status],boxShadow:`0 0 8px ${STATUS_COLORS[status]}88`,transition:"background 0.3s"}}/>
+        <span style={{flex:1,fontSize:13,color:"#ddd"}}>{point.topic}</span>
+        <span style={{fontSize:10,color:"#555",marginRight:4}}>{done}/{steps.length}</span>
+        <span style={{fontSize:12,color:"#555",display:"inline-block",transform:expanded?"rotate(180deg)":"",transition:"transform 0.2s"}}>▾</span>
+      </div>
+      {expanded&&(
+        <div style={{padding:"8px 14px 12px 44px",borderTop:"1px solid rgba(255,255,255,0.05)",display:"flex",flexWrap:"wrap",gap:"6px 24px"}}>
+          {steps.map(s=>(
+            <CheckStep key={s.key} done={!!point[s.key]} label={s.label} onClick={()=>onChange({...point,[s.key]:!point[s.key]})}/>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AssessmentPanel({subjectKey,assessment,onSave,meta,exams}){
+  const nextExam=getNextExam(subjectKey,exams);
+  const days=nextExam?daysUntil(nextExam.date):null;
+  const[input,setInput]=useState("");
+  const[editing,setEditing]=useState(false);
+  const inputRef=useRef(null);
+  const examPassed=assessment?.examId&&daysUntil(exams.find(e=>e.id===assessment.examId)?.date||"2099-01-01")<=0;
+  const hasItems=(assessment?.items?.length||0)>0;
+
+  const addItem=()=>{
+    const text=input.trim();if(!text)return;
+    const items=assessment?.items||[];
+    onSave({examId:assessment?.examId||nextExam?.id,items:[...items,{id:Date.now().toString(),text,done:false}]});
+    setInput("");inputRef.current?.focus();
+  };
+  const toggleItem=id=>{const items=(assessment?.items||[]).map(it=>it.id===id?{...it,done:!it.done}:it);onSave({...assessment,items});};
+  const removeItem=id=>{const items=(assessment?.items||[]).filter(it=>it.id!==id);onSave({...assessment,items});};
+  const startNext=()=>{onSave({examId:nextExam?.id,items:[]});setEditing(true);};
+
+  return(
+    <div style={{background:`${meta.color}08`,border:`1px solid ${meta.color}30`,borderRadius:14,padding:18,marginBottom:20}}>
+      <div style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",marginBottom:12,flexWrap:"wrap",gap:8}}>
+        <div>
+          <div style={{fontSize:10,letterSpacing:2,color:meta.color,marginBottom:4}}>NEXT ASSESSMENT REQUIREMENTS</div>
+          {nextExam
+            ?<div style={{fontSize:13,color:"#ccc",fontWeight:500}}>{nextExam.label}<span style={{fontSize:11,color:days<=7?"#ff4757":"#888",marginLeft:8}}>{days} day{days!==1?"s":""} away</span></div>
+            :<div style={{fontSize:12,color:"#555"}}>No upcoming exams</div>}
+        </div>
+        {hasItems&&!editing&&<button onClick={()=>setEditing(e=>!e)} style={{background:"rgba(255,255,255,0.06)",border:"1px solid rgba(255,255,255,0.1)",color:"#aaa",fontSize:11,padding:"4px 12px",borderRadius:6,cursor:"pointer"}}>Edit</button>}
+      </div>
+      {examPassed&&nextExam&&(
+        <div style={{background:"rgba(255,193,7,0.08)",border:"1px solid rgba(255,193,7,0.25)",borderRadius:10,padding:"12px 14px",marginBottom:12}}>
+          <div style={{fontSize:13,color:"#FFC107",marginBottom:8}}>✓ That exam is done! Set requirements for your next one?</div>
+          <button onClick={startNext} style={{background:"#FFC107",color:"#000",border:"none",borderRadius:6,fontSize:12,fontWeight:600,padding:"6px 14px",cursor:"pointer"}}>Set requirements for {nextExam.label}</button>
+        </div>
+      )}
+      {!hasItems&&!examPassed&&nextExam&&<div style={{fontSize:12,color:"#555",marginBottom:10,lineHeight:1.6}}>No requirements set yet. Add what you need for this assessment — e.g. "3 imaginative pieces", "Quote bank", "Timed essay".</div>}
+      {hasItems&&(
+        <div style={{display:"flex",flexDirection:"column",gap:6,marginBottom:12}}>
+          {assessment.items.map(item=>(
+            <div key={item.id} style={{display:"flex",alignItems:"center",gap:10,background:"rgba(255,255,255,0.03)",borderRadius:8,padding:"8px 12px",opacity:item.done?0.45:1}}>
+              <button onClick={()=>toggleItem(item.id)} style={{width:18,height:18,borderRadius:4,flexShrink:0,border:`1.5px solid ${item.done?"#4CAF50":"#444"}`,background:item.done?"#4CAF50":"transparent",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",fontSize:9,color:"#000"}}>{item.done?"✓":""}</button>
+              <span style={{flex:1,fontSize:13,color:item.done?"#666":"#ddd",textDecoration:item.done?"line-through":"none"}}>{item.text}</span>
+              {editing&&<button onClick={()=>removeItem(item.id)} style={{background:"none",border:"none",color:"#555",cursor:"pointer",fontSize:18,lineHeight:1,padding:"0 2px"}}>×</button>}
+            </div>
+          ))}
+        </div>
+      )}
+      {(!hasItems||editing)&&nextExam&&!examPassed&&(
+        <div style={{display:"flex",gap:8}}>
+          <input ref={inputRef} value={input} onChange={e=>setInput(e.target.value)} onKeyDown={e=>e.key==="Enter"&&addItem()} placeholder="e.g. 3 imaginative pieces, quote bank, timed essay…" style={{flex:1,background:"rgba(255,255,255,0.06)",border:"1px solid rgba(255,255,255,0.12)",borderRadius:8,padding:"8px 12px",color:"#fff",fontSize:13,outline:"none"}}/>
+          <button onClick={addItem} style={{background:meta.color,color:"#000",border:"none",borderRadius:8,fontSize:12,fontWeight:700,padding:"8px 16px",cursor:"pointer",flexShrink:0}}>Add</button>
+          {hasItems&&<button onClick={()=>setEditing(false)} style={{background:"rgba(255,255,255,0.06)",border:"1px solid rgba(255,255,255,0.1)",color:"#aaa",fontSize:12,padding:"8px 12px",borderRadius:8,cursor:"pointer"}}>Done</button>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SubjectPanel({subjectKey,points,assessment,onUpdateSyllabus,onUpdateAssessment,exams}){
+  const meta=ALL_SUBJECTS_META[subjectKey];
+  const statuses=points.map(p=>computeStatus(p,subjectKey));
+  const green=statuses.filter(s=>s==="green").length;
+  const yel=statuses.filter(s=>s==="yellow").length;
+  const red=statuses.filter(s=>s==="red").length;
+  const pct=Math.round((green/points.length)*100);
+  return(
+    <div>
+      <AssessmentPanel subjectKey={subjectKey} assessment={assessment} onSave={onUpdateAssessment} meta={meta} exams={exams}/>
+      <div style={{background:"rgba(255,255,255,0.02)",border:"1px solid rgba(255,255,255,0.07)",borderRadius:14,padding:20}}>
+        <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:16}}>
+          <span style={{fontSize:22}}>{meta.icon}</span>
+          <div style={{flex:1}}>
+            <div style={{fontSize:15,fontWeight:700,color:meta.color}}>{meta.name} — Syllabus</div>
+            <div style={{fontSize:11,color:"#555",marginTop:2}}>{green} complete · {yel} in progress · {red} not started</div>
+          </div>
+          <div style={{textAlign:"right"}}>
+            <div style={{fontSize:26,fontWeight:800,color:"#fff",fontFamily:"'DM Mono',monospace"}}>{pct}%</div>
+            <div style={{fontSize:10,color:"#555",letterSpacing:1}}>COMPLETE</div>
+          </div>
+        </div>
+        <div style={{height:4,background:"rgba(255,255,255,0.06)",borderRadius:2,marginBottom:16,overflow:"hidden"}}>
+          <div style={{height:"100%",width:`${pct}%`,background:meta.color,borderRadius:2,transition:"width 0.5s"}}/>
+        </div>
+        {points.map((p,i)=>(
+          <SyllabusRow key={p.id} subjectKey={subjectKey} point={p} onChange={updated=>{const next=[...points];next[i]=updated;onUpdateSyllabus(subjectKey,next);}}/>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function SubjectPicker({onConfirm,initial}){
+  const[selected,setSelected]=useState(initial||["english","maths"]);
+  const toggle=k=>setSelected(prev=>prev.includes(k)?prev.filter(x=>x!==k):[...prev,k]);
+  const valid=selected.length>=5&&selected.length<=6;
+  return(
+    <div style={{minHeight:"100vh",background:"#0a0a0c",display:"flex",alignItems:"center",justifyContent:"center",padding:24}}>
+      <div style={{maxWidth:580,width:"100%"}}>
+        <div style={{textAlign:"center",marginBottom:40}}>
+          <div style={{fontSize:28,fontWeight:800,background:"linear-gradient(90deg,#4FC3F7,#CE93D8)",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent",marginBottom:12}}>99.95 Planner</div>
+          <div style={{fontSize:16,color:"#aaa",marginBottom:6}}>Choose your subjects</div>
+          <div style={{fontSize:13,color:"#555"}}>Select 5 or 6 subjects to get started</div>
+        </div>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:28}}>
+          {Object.entries(ALL_SUBJECTS_META).map(([key,meta])=>{
+            const sel=selected.includes(key);
+            return(
+              <button key={key} onClick={()=>toggle(key)} style={{display:"flex",alignItems:"center",gap:12,background:sel?`${meta.color}18`:"rgba(255,255,255,0.03)",border:`1.5px solid ${sel?meta.color+"66":"rgba(255,255,255,0.08)"}`,borderRadius:12,padding:"14px 16px",cursor:"pointer",textAlign:"left"}}>
+                <span style={{fontSize:20}}>{meta.icon}</span>
+                <span style={{flex:1,fontSize:13,fontWeight:600,color:sel?meta.color:"#bbb"}}>{meta.name}</span>
+                {sel&&<span style={{width:18,height:18,borderRadius:"50%",background:meta.color,display:"flex",alignItems:"center",justifyContent:"center",fontSize:10,color:"#000",flexShrink:0}}>✓</span>}
+              </button>
+            );
+          })}
+        </div>
+        <div style={{textAlign:"center",marginBottom:16}}>
+          <span style={{fontSize:13,color:valid?"#81C784":"#666"}}>{selected.length} selected {valid?"✓":"(need 5–6)"}</span>
+        </div>
+        <button disabled={!valid} onClick={()=>onConfirm(selected)} style={{width:"100%",background:valid?"linear-gradient(90deg,#4FC3F7,#CE93D8)":"rgba(255,255,255,0.06)",border:"none",borderRadius:12,padding:"14px",fontSize:15,fontWeight:700,color:valid?"#000":"#444",cursor:valid?"pointer":"not-allowed"}}>
+          {initial?"Save Changes →":"Start Planning →"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function NotesTab({subjects,notes,onUpdateNotes}){
+  const[addingFor,setAddingFor]=useState(null);
+  const[linkName,setLinkName]=useState("");
+  const[linkUrl,setLinkUrl]=useState("");
+  const addLink=subj=>{
+    const name=linkName.trim();let url=linkUrl.trim();
+    if(!name||!url)return;
+    if(!url.startsWith("http"))url="https://"+url;
+    onUpdateNotes(subj,[...(notes[subj]||[]),{id:Date.now().toString(),name,url}]);
+    setLinkName("");setLinkUrl("");setAddingFor(null);
+  };
+  const removeLink=(subj,id)=>onUpdateNotes(subj,(notes[subj]||[]).filter(l=>l.id!==id));
+  return(
+    <div style={{display:"flex",flexDirection:"column",gap:32}}>
+      {subjects.map(subj=>{
+        const meta=ALL_SUBJECTS_META[subj];
+        const links=notes[subj]||[];
+        const isAdding=addingFor===subj;
+        return(
+          <div key={subj}>
+            <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:14}}>
+              <span style={{fontSize:18}}>{meta.icon}</span>
+              <span style={{fontSize:16,fontWeight:700,color:meta.color}}>{meta.name}</span>
+              <div style={{flex:1,height:1,background:"rgba(255,255,255,0.06)",marginLeft:8}}/>
+            </div>
+            <div style={{display:"flex",flexWrap:"wrap",gap:10,alignItems:"flex-start"}}>
+              {links.map(link=>(
+                <a key={link.id} href={link.url} target="_blank" rel="noopener noreferrer"
+                  style={{display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",width:120,height:100,background:`${meta.color}12`,border:`1px solid ${meta.color}44`,borderRadius:12,padding:"10px 8px",textDecoration:"none",position:"relative",gap:6}}
+                  onMouseEnter={e=>{e.currentTarget.style.background=`${meta.color}22`;e.currentTarget.style.transform="translateY(-2px)";}}
+                  onMouseLeave={e=>{e.currentTarget.style.background=`${meta.color}12`;e.currentTarget.style.transform="none";}}>
+                  <div style={{fontSize:22}}>📄</div>
+                  <div style={{fontSize:11,color:meta.color,fontWeight:600,textAlign:"center",lineHeight:1.3,wordBreak:"break-word"}}>{link.name}</div>
+                  <button onClick={e=>{e.preventDefault();e.stopPropagation();removeLink(subj,link.id);}} style={{position:"absolute",top:4,right:6,background:"none",border:"none",color:"#555",cursor:"pointer",fontSize:14,lineHeight:1}}>×</button>
+                </a>
+              ))}
+              {!isAdding&&(
+                <button onClick={()=>{setAddingFor(subj);setLinkName("");setLinkUrl("");}}
+                  style={{width:120,height:100,background:"rgba(255,255,255,0.02)",border:"1px dashed rgba(255,255,255,0.12)",borderRadius:12,cursor:"pointer",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:4,color:"#555"}}
+                  onMouseEnter={e=>{e.currentTarget.style.borderColor="rgba(255,255,255,0.25)";e.currentTarget.style.color="#aaa";}}
+                  onMouseLeave={e=>{e.currentTarget.style.borderColor="rgba(255,255,255,0.12)";e.currentTarget.style.color="#555";}}>
+                  <span style={{fontSize:22}}>+</span>
+                  <span style={{fontSize:10,letterSpacing:1}}>ADD DOC</span>
+                </button>
+              )}
+              {isAdding&&(
+                <div style={{background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.12)",borderRadius:12,padding:14,display:"flex",flexDirection:"column",gap:8,minWidth:220}}>
+                  <input value={linkName} onChange={e=>setLinkName(e.target.value)} placeholder="Name (e.g. Module B Notes)" style={{background:"rgba(255,255,255,0.06)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:6,padding:"6px 10px",color:"#fff",fontSize:12,outline:"none"}}/>
+                  <input value={linkUrl} onChange={e=>setLinkUrl(e.target.value)} onKeyDown={e=>e.key==="Enter"&&addLink(subj)} placeholder="Google Doc URL" style={{background:"rgba(255,255,255,0.06)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:6,padding:"6px 10px",color:"#fff",fontSize:12,outline:"none"}}/>
+                  <div style={{display:"flex",gap:6}}>
+                    <button onClick={()=>addLink(subj)} style={{flex:1,background:meta.color,color:"#000",border:"none",borderRadius:6,fontSize:12,fontWeight:700,padding:"6px",cursor:"pointer"}}>Save</button>
+                    <button onClick={()=>setAddingFor(null)} style={{background:"rgba(255,255,255,0.06)",border:"none",color:"#aaa",borderRadius:6,fontSize:12,padding:"6px 10px",cursor:"pointer"}}>Cancel</button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function ExamsTab({exams,onUpdateExams,subjects}){
+  const[adding,setAdding]=useState(false);
+  const[form,setForm]=useState({label:"",date:"",type:"test",subject:""});
+  const addExam=()=>{
+    if(!form.label.trim()||!form.date)return;
+    const ne={id:`custom-${Date.now()}`,label:form.label.trim(),date:form.date,type:form.type,subject:form.subject||null};
+    onUpdateExams([...exams,ne].sort((a,b)=>new Date(a.date)-new Date(b.date)));
+    setForm({label:"",date:"",type:"test",subject:""});setAdding(false);
+  };
+  const removeExam=id=>onUpdateExams(exams.filter(e=>e.id!==id));
+  return(
+    <div>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:20}}>
+        <div style={{fontSize:10,letterSpacing:2,color:"#555"}}>EXAM CALENDAR</div>
+        <button onClick={()=>setAdding(a=>!a)} style={{background:"rgba(255,255,255,0.06)",border:"1px solid rgba(255,255,255,0.12)",color:"#aaa",fontSize:12,padding:"6px 14px",borderRadius:8,cursor:"pointer"}}>+ Add Exam</button>
+      </div>
+      {adding&&(
+        <div style={{background:"rgba(255,255,255,0.03)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:12,padding:16,marginBottom:20,display:"flex",flexWrap:"wrap",gap:10,alignItems:"flex-end"}}>
+          <div style={{display:"flex",flexDirection:"column",gap:4,flex:"1 1 160px"}}>
+            <label style={{fontSize:10,color:"#555",letterSpacing:1}}>EXAM NAME</label>
+            <input value={form.label} onChange={e=>setForm(f=>({...f,label:e.target.value}))} placeholder="e.g. English Task 2" style={{background:"rgba(255,255,255,0.06)",border:"1px solid rgba(255,255,255,0.12)",borderRadius:8,padding:"8px 12px",color:"#fff",fontSize:13,outline:"none"}}/>
+          </div>
+          <div style={{display:"flex",flexDirection:"column",gap:4}}>
+            <label style={{fontSize:10,color:"#555",letterSpacing:1}}>DATE</label>
+            <input type="date" value={form.date} onChange={e=>setForm(f=>({...f,date:e.target.value}))} style={{background:"rgba(255,255,255,0.06)",border:"1px solid rgba(255,255,255,0.12)",borderRadius:8,padding:"8px 12px",color:"#fff",fontSize:13,outline:"none"}}/>
+          </div>
+          <div style={{display:"flex",flexDirection:"column",gap:4}}>
+            <label style={{fontSize:10,color:"#555",letterSpacing:1}}>TYPE</label>
+            <select value={form.type} onChange={e=>setForm(f=>({...f,type:e.target.value}))} style={{background:"#1a1a1c",border:"1px solid rgba(255,255,255,0.12)",borderRadius:8,padding:"8px 12px",color:"#fff",fontSize:13,outline:"none"}}>
+              <option value="test">Test</option>
+              <option value="trials">Trials</option>
+              <option value="hsc">HSC</option>
+            </select>
+          </div>
+          <div style={{display:"flex",flexDirection:"column",gap:4}}>
+            <label style={{fontSize:10,color:"#555",letterSpacing:1}}>SUBJECT</label>
+            <select value={form.subject} onChange={e=>setForm(f=>({...f,subject:e.target.value}))} style={{background:"#1a1a1c",border:"1px solid rgba(255,255,255,0.12)",borderRadius:8,padding:"8px 12px",color:"#fff",fontSize:13,outline:"none"}}>
+              <option value="">None</option>
+              {subjects.map(s=><option key={s} value={s}>{ALL_SUBJECTS_META[s]?.name}</option>)}
+            </select>
+          </div>
+          <button onClick={addExam} style={{background:"#4FC3F7",color:"#000",border:"none",borderRadius:8,fontSize:12,fontWeight:700,padding:"9px 18px",cursor:"pointer",flexShrink:0}}>Save</button>
+          <button onClick={()=>setAdding(false)} style={{background:"rgba(255,255,255,0.06)",border:"none",color:"#aaa",borderRadius:8,fontSize:12,padding:"9px 14px",cursor:"pointer"}}>Cancel</button>
+        </div>
+      )}
+      {["test","trials","hsc"].map(type=>{
+        const list=exams.filter(e=>e.type===type);
+        if(!list.length)return null;
+        const typeLabel=type==="hsc"?"HSC EXAMS":type==="trials"?"TRIAL EXAMS":"SCHOOL TESTS";
+        const typeColor=type==="hsc"?"#CE93D8":type==="trials"?"#FFB74D":"#4FC3F7";
+        return(
+          <div key={type} style={{marginBottom:28}}>
+            <div style={{fontSize:10,letterSpacing:2,color:typeColor,marginBottom:12,display:"flex",alignItems:"center",gap:8}}>
+              <div style={{flex:1,height:1,background:`${typeColor}33`}}/>{typeLabel}<div style={{flex:1,height:1,background:`${typeColor}33`}}/>
+            </div>
+            <div style={{display:"flex",flexDirection:"column",gap:8}}>
+              {list.map(exam=>{
+                const days=daysUntil(exam.date);const passed=days<=0;
+                const meta=exam.subject?ALL_SUBJECTS_META[exam.subject]:null;
+                return(
+                  <div key={exam.id} style={{display:"flex",alignItems:"center",gap:14,background:passed?"rgba(255,255,255,0.01)":"rgba(255,255,255,0.03)",border:"1px solid rgba(255,255,255,0.06)",borderRadius:12,padding:"14px 18px",opacity:passed?0.4:1,borderLeft:`3px solid ${passed?"#333":typeColor}`}}>
+                    <div style={{flex:1}}>
+                      <div style={{fontSize:14,fontWeight:600,color:passed?"#555":"#ddd"}}>{exam.label}</div>
+                      <div style={{fontSize:11,color:"#444",marginTop:3}}>{new Date(exam.date+"T12:00:00").toLocaleDateString("en-AU",{weekday:"long",day:"numeric",month:"long"})}</div>
+                    </div>
+                    {meta&&<span style={{fontSize:12,color:meta.color}}>{meta.icon}</span>}
+                    <div style={{textAlign:"right"}}>
+                      {passed?<span style={{fontSize:11,color:"#444",letterSpacing:1}}>COMPLETED</span>:<>
+                        <div style={{fontSize:28,fontWeight:800,fontFamily:"'DM Mono',monospace",color:days<=7?"#ff4757":"#fff"}}>{days}</div>
+                        <div style={{fontSize:10,color:"#555",letterSpacing:1}}>DAYS</div>
+                      </>}
+                    </div>
+                    <button onClick={()=>removeExam(exam.id)} style={{background:"none",border:"none",color:"#444",cursor:"pointer",fontSize:18,padding:"0 4px",flexShrink:0}} onMouseEnter={e=>e.currentTarget.style.color="#ff4757"} onMouseLeave={e=>e.currentTarget.style.color="#444"}>×</button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ─── MAIN APP ────────────────────────────────────────────────────────────────
+function App(){
+  const[chosenSubjects,setChosenSubjects]=useState(()=>lsGet(LS.subjects,null));
+  const[showSettings,setShowSettings]=useState(false);
+  const[syllabus,setSyllabus]=useState(()=>lsGet(LS.syllabus,{}));
+  const[assessments,setAssessments]=useState(()=>lsGet(LS.assessments,{}));
+  const[exams,setExams]=useState(()=>lsGet(LS.exams,DEFAULT_EXAMS));
+  const[notes,setNotes]=useState(()=>lsGet(LS.notes,{}));
+  const todayStr=getSydneyDateStr();
+  const[ankiDone,setAnkiDone]=useState(()=>lsGet(LS.ankiDate,"")===todayStr);
+  const[activeTab,setActiveTab]=useState("dashboard");
+  const[activeSubject,setActiveSubject]=useState(null);
+  const[tasksOpen,setTasksOpen]=useState(true);
+  const scrollRef=useRef(null);
+  const dailyQuote=getDailyQuote();
+
+  const confirmSubjects=selected=>{
+    setChosenSubjects(selected);lsSet(LS.subjects,selected);
+    setSyllabus(prev=>{const next={...prev};selected.forEach(s=>{if(!next[s])next[s]=ALL_SYLLABUS[s]||[];});return next;});
+    setAssessments(prev=>{const next={...prev};selected.forEach(s=>{if(!next[s])next[s]=null;});return next;});
+    if(activeSubject&&!selected.includes(activeSubject))setActiveSubject(selected[0]);
+    setShowSettings(false);
+  };
+
+  useEffect(()=>{lsSet(LS.syllabus,syllabus);},[syllabus]);
+  useEffect(()=>{lsSet(LS.assessments,assessments);},[assessments]);
+  useEffect(()=>{lsSet(LS.exams,exams);},[exams]);
+  useEffect(()=>{lsSet(LS.notes,notes);},[notes]);
+
+  useEffect(()=>{
+    const schedule=()=>{const ms=getMsToMidnight();const t=setTimeout(()=>{setAnkiDone(false);lsSet(LS.ankiDate,"");schedule();},ms>0?ms:5000);return t;};
+    const t=schedule();return()=>clearTimeout(t);
+  },[]);
+
+  const handleAnkiToggle=()=>{const next=!ankiDone;setAnkiDone(next);lsSet(LS.ankiDate,next?todayStr:"");};
+  const updateSyllabus=(k,pts)=>setSyllabus(prev=>({...prev,[k]:pts}));
+  const updateAssessment=(k,data)=>setAssessments(prev=>({...prev,[k]:data}));
+  const updateNotes=(k,links)=>setNotes(prev=>({...prev,[k]:links}));
+  const toggleAssessmentItem=(subj,itemId)=>setAssessments(prev=>{
+    const a=prev[subj];if(!a)return prev;
+    return{...prev,[subj]:{...a,items:a.items.map(it=>it.id===itemId?{...it,done:!it.done}:it)}};
+  });
+
+  if(!chosenSubjects||showSettings){
+    return <SubjectPicker onConfirm={confirmSubjects} initial={chosenSubjects}/>;
+  }
+
+  const subjects=chosenSubjects;
+  const tasks=generateTasks(assessments,exams);
+  const hasAnyTasks=tasks.length>0;
+  const upcomingExams=[...exams].sort((a,b)=>new Date(a.date)-new Date(b.date)).filter(e=>daysUntil(e.date)>0).slice(0,12);
+  const curSubject=activeSubject||subjects[0];
+
+  const NAV=[{id:"dashboard",label:"Dashboard",icon:"⌂"},{id:"subjects",label:"Subjects",icon:"◫"},{id:"exams",label:"Exams",icon:"◷"},{id:"notes",label:"Notes",icon:"📄"}];
+
+  const BG={minHeight:"100vh",background:"#0a0a0c",color:"#e8e8e8",backgroundImage:"radial-gradient(ellipse at 20% 0%,rgba(79,195,247,0.04) 0%,transparent 60%),radial-gradient(ellipse at 80% 100%,rgba(206,147,216,0.04) 0%,transparent 60%)"};
+
+  return(
+    <div style={BG}>
+      {/* NAV */}
+      <div style={{position:"sticky",top:0,zIndex:100,background:"rgba(10,10,12,0.94)",backdropFilter:"blur(20px)",borderBottom:"1px solid rgba(255,255,255,0.06)",padding:"0 24px",display:"flex",alignItems:"center",height:56,gap:16}}>
+        <span style={{fontSize:15,fontWeight:800,marginRight:16,background:"linear-gradient(90deg,#4FC3F7,#CE93D8)",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent"}}>99.95 Planner</span>
+        <div style={{display:"flex",gap:2}}>
+          {NAV.map(n=>(
+            <button key={n.id} className="nav-btn" onClick={()=>setActiveTab(n.id)} style={{background:activeTab===n.id?"rgba(255,255,255,0.08)":"transparent",border:"none",color:activeTab===n.id?"#fff":"#666",cursor:"pointer",padding:"6px 14px",borderRadius:8,fontSize:13,fontWeight:500,display:"flex",alignItems:"center",gap:6,transition:"all 0.15s"}}>
+              <span>{n.icon}</span>{n.label}
+            </button>
+          ))}
+        </div>
+        <div style={{flex:1}}/>
+        <SydneyClock/>
+        <button onClick={()=>setShowSettings(true)} title="Change subjects" style={{background:"none",border:"1px solid rgba(255,255,255,0.1)",borderRadius:8,width:32,height:32,display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",color:"#666",fontSize:16,marginLeft:8}} onMouseEnter={e=>e.currentTarget.style.color="#aaa"} onMouseLeave={e=>e.currentTarget.style.color="#666"}>⚙</button>
+      </div>
+
+      <div style={{maxWidth:1100,margin:"0 auto",padding:"28px 20px"}}>
+
+        {/* DASHBOARD */}
+        {activeTab==="dashboard"&&(
+          <div style={{display:"flex",flexDirection:"column",gap:24}}>
+            <div className="fade-up" style={{background:"rgba(255,255,255,0.02)",border:"1px solid rgba(255,255,255,0.06)",borderRadius:12,padding:"18px 22px",borderLeft:"3px solid #4FC3F7"}}>
+              <div style={{fontSize:10,color:"#4FC3F7",letterSpacing:2,marginBottom:8}}>TODAY'S MOTIVATION</div>
+              <div style={{fontSize:15,color:"#ddd",fontStyle:"italic",lineHeight:1.7,marginBottom:6}}>"{dailyQuote.text}"</div>
+              <div style={{fontSize:11,color:"#555"}}>— {dailyQuote.author}</div>
+            </div>
+
+            <div style={{display:"grid",gridTemplateColumns:`repeat(${subjects.length},1fr)`,gap:10}}>
+              {subjects.map(key=>{
+                const meta=ALL_SUBJECTS_META[key];
+                const pts=syllabus[key]||[];
+                const green=pts.map(p=>computeStatus(p,key)).filter(s=>s==="green").length;
+                const pct=pts.length?Math.round((green/pts.length)*100):0;
+                const pending=(assessments[key]?.items||[]).filter(i=>!i.done).length;
+                return(
+                  <div key={key} className="stat-card" onClick={()=>{setActiveTab("subjects");setActiveSubject(key);}} style={{background:"rgba(255,255,255,0.03)",border:"1px solid rgba(255,255,255,0.07)",borderRadius:12,padding:14,borderTop:`2px solid ${meta.color}55`}}>
+                    <div style={{fontSize:10,color:meta.color,fontWeight:600,marginBottom:4,lineHeight:1.3}}>{meta.icon} {meta.name}</div>
+                    <div style={{fontSize:28,fontWeight:800,fontFamily:"'DM Mono',monospace",color:"#fff"}}>{pct}%</div>
+                    <div style={{height:3,background:"rgba(255,255,255,0.06)",borderRadius:2,marginTop:8,overflow:"hidden"}}><div style={{height:"100%",width:`${pct}%`,background:meta.color,borderRadius:2,transition:"width 0.5s"}}/></div>
+                    <div style={{fontSize:10,color:"#555",marginTop:6}}>{green}/{pts.length} done{pending>0&&<span style={{color:"#FFB74D",marginLeft:6}}>· {pending} pending</span>}</div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div>
+              <div style={{fontSize:10,letterSpacing:2,color:"#555",marginBottom:12}}>UPCOMING EXAMS</div>
+              <div ref={scrollRef} style={{display:"flex",gap:10,overflowX:"auto",paddingBottom:8}}>
+                {upcomingExams.map(exam=><Countdown key={exam.id} exam={exam}/>)}
+              </div>
+            </div>
+
+            <div>
+              <button onClick={()=>setTasksOpen(o=>!o)} style={{display:"flex",alignItems:"center",gap:8,background:"none",border:"none",cursor:"pointer",marginBottom:12,padding:0,width:"100%"}}>
+                <div style={{width:8,height:8,borderRadius:"50%",background:"#4CAF50",animation:"pulse 2s infinite"}}/>
+                <span style={{fontSize:10,letterSpacing:2,color:"#555"}}>TODAY'S TASKS</span>
+                <span style={{fontSize:12,color:"#444",marginLeft:"auto",display:"inline-block",transition:"transform 0.2s",transform:tasksOpen?"":"rotate(-90deg)"}}>▾</span>
+              </button>
+              {tasksOpen&&(
+                <div style={{display:"flex",flexDirection:"column",gap:6}}>
+                  <div style={{display:"flex",alignItems:"center",gap:12,background:ankiDone?"rgba(76,175,80,0.04)":"rgba(255,193,7,0.05)",border:`1px solid ${ankiDone?"rgba(76,175,80,0.25)":"rgba(255,193,7,0.3)"}`,borderRadius:10,padding:"12px 14px",opacity:ankiDone?0.5:1,borderLeft:"3px solid #FFC107"}}>
+                    <button onClick={handleAnkiToggle} style={{width:20,height:20,borderRadius:5,border:`1.5px solid ${ankiDone?"#4CAF50":"#FFC107"}`,background:ankiDone?"#4CAF50":"transparent",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,color:"#000",flexShrink:0}}>{ankiDone?"✓":""}</button>
+                    <div style={{flex:1}}>
+                      <div style={{fontSize:13,color:ankiDone?"#666":"#ddd",textDecoration:ankiDone?"line-through":"none"}}>Daily Anki review — all subjects</div>
+                      <div style={{fontSize:10,color:"#666",marginTop:2}}>Resets every day at midnight Sydney time</div>
+                    </div>
+                    <span style={{fontSize:10,color:"#FFC107",letterSpacing:1}}>DAILY</span>
+                  </div>
+                  {!hasAnyTasks?(
+                    <div style={{background:"rgba(255,255,255,0.02)",border:"1px dashed rgba(255,255,255,0.1)",borderRadius:10,padding:"22px 16px",textAlign:"center"}}>
+                      <div style={{fontSize:24,marginBottom:10}}>📋</div>
+                      <div style={{fontSize:14,color:"#666",marginBottom:6}}>No tasks yet</div>
+                      <div style={{fontSize:12,color:"#444",lineHeight:1.7}}>Go to <strong style={{color:"#888"}}>Subjects</strong> and add your assessment requirements for each upcoming exam.</div>
+                    </div>
+                  ):tasks.map((task,i)=>{
+                    const meta=ALL_SUBJECTS_META[task.subject];
+                    const done=!!assessments[task.subject]?.items?.find(it=>it.id===task.itemId)?.done;
+                    return(
+                      <div key={task.itemId} className="task-item" style={{animationDelay:`${i*0.05}s`,display:"flex",alignItems:"center",gap:12,background:done?"rgba(76,175,80,0.04)":"rgba(255,255,255,0.025)",border:`1px solid ${done?"rgba(76,175,80,0.2)":"rgba(255,255,255,0.06)"}`,borderRadius:10,padding:"12px 14px",opacity:done?0.45:1}}>
+                        <button onClick={()=>toggleAssessmentItem(task.subject,task.itemId)} style={{width:20,height:20,borderRadius:5,border:`1.5px solid ${done?"#4CAF50":"#333"}`,background:done?"#4CAF50":"transparent",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,color:"#000",flexShrink:0}}>{done?"✓":""}</button>
+                        <div style={{flex:1}}>
+                          <div style={{fontSize:13,color:done?"#666":"#ddd",textDecoration:done?"line-through":"none"}}>{task.action}</div>
+                          <div style={{fontSize:10,color:"#555",marginTop:2}}>{meta?.name}</div>
+                        </div>
+                        <div style={{width:6,height:6,borderRadius:"50%",background:URGENCY_COLORS[task.urgency],flexShrink:0}}/>
+                      </div>
+                    );
+                  })}
+                  {hasAnyTasks&&(
+                    <div style={{display:"flex",gap:14,marginTop:4}}>
+                      {["high","medium","low"].map(u=>(
+                        <div key={u} style={{display:"flex",alignItems:"center",gap:4}}>
+                          <div style={{width:6,height:6,borderRadius:"50%",background:URGENCY_COLORS[u]}}/>
+                          <span style={{fontSize:10,color:"#444",textTransform:"capitalize"}}>{u} urgency</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* SUBJECTS */}
+        {activeTab==="subjects"&&(
+          <div>
+            <div style={{display:"flex",gap:6,marginBottom:24,flexWrap:"wrap"}}>
+              {subjects.map(key=>{
+                const meta=ALL_SUBJECTS_META[key];
+                return(
+                  <button key={key} className="subj-tab" onClick={()=>setActiveSubject(key)} style={{background:curSubject===key?`${meta.color}22`:"rgba(255,255,255,0.03)",border:`1px solid ${curSubject===key?meta.color+"66":"rgba(255,255,255,0.07)"}`,color:curSubject===key?meta.color:"#666",padding:"8px 16px",borderRadius:20,cursor:"pointer",fontSize:12,fontWeight:500,transition:"all 0.15s"}}>
+                    {meta.icon} {meta.name}
+                  </button>
+                );
+              })}
+            </div>
+            {syllabus[curSubject]&&(
+              <SubjectPanel key={curSubject} subjectKey={curSubject} points={syllabus[curSubject]} assessment={assessments[curSubject]} onUpdateSyllabus={updateSyllabus} onUpdateAssessment={data=>updateAssessment(curSubject,data)} exams={exams}/>
+            )}
+          </div>
+        )}
+
+        {/* EXAMS */}
+        {activeTab==="exams"&&<ExamsTab exams={exams} onUpdateExams={setExams} subjects={subjects}/>}
+
+        {/* NOTES */}
+        {activeTab==="notes"&&<NotesTab subjects={subjects} notes={notes} onUpdateNotes={updateNotes}/>}
+
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
